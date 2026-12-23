@@ -40,3 +40,21 @@ label{margin-top:10px}
 #mapWrap.full #map{flex:1;height:auto}
 .card,#alerts{background:var(--card);border-radius:12px;padding:12px;margin:8px 0}
 #alerts{border:2px solid #d9730d}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px}
+header h1{flex:1}
+nav{width:100%}
+#installBtn{min-height:40px;font-size:15px}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #f2b134;outline-offset:2px}
+@media(min-width:900px){
+  header{height:72px;padding:0 max(16px,calc((100vw - 1200px)/2 + 16px));flex-wrap:nowrap;position:sticky;top:0;z-index:900}
+  header h1{flex:0 0 auto}
+  nav{width:420px;margin:0 auto 0 24px}
+  main{max-width:1200px}
+  #plan,#bus,#mrt,footer{max-width:440px}
+  #mapWrap:not(.full){position:fixed;top:88px;bottom:16px;left:calc(max(0px,(100vw - 1200px)/2) + 480px);right:calc(max(0px,(100vw - 1200px)/2) + 16px);display:flex;flex-direction:column}
+  #mapWrap:not(.full)[hidden]{display:none}
+  #mapWrap:not(.full) #map{flex:1;height:auto;margin-top:0}
+  #bus,#mrt{margin:0 auto;max-width:640px}
+  footer{margin:16px 0 0}
+  main:has(#plan[hidden]) footer{margin:16px auto 0;max-width:640px}
+}

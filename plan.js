@@ -87,6 +87,7 @@ function draw(legs) {
     }).addTo(map);
   }
   layer?.remove();
+  if (!legs.length) { map.invalidateSize(); map.setView([1.3521, 103.8198], 12); return; }
   layer = L.featureGroup(legs.map((l) => L.polyline(decode(l.legGeometry?.points), {
     color: l.mode === 'WALK' ? '#555' : '#0b5d4b', weight: 6, dashArray: l.mode === 'WALK' ? '4 10' : null,
   }))).addTo(map);
@@ -181,7 +182,8 @@ $('form').onsubmit = async (e) => {
   if (!from || !to) return ($('planMsg').textContent = 'Pick both places from the suggestions.');
   const id = ++searchId;
   $('planMsg').textContent = 'Finding routes…';
-  $('routes').replaceChildren(); $('conditions').replaceChildren(); $('mapWrap').hidden = true;
+  $('routes').replaceChildren(); $('conditions').replaceChildren(); $('mapWrap').hidden = !wide.matches;
+  if (wide.matches) draw([]);
   $('gmaps').href = `https://www.google.com/maps/dir/?api=1&origin=${from.lat},${from.lng}&destination=${to.lat},${to.lng}&travelmode=transit`;
   Promise.allSettled([weather(from), weather(to)]).then(([a, b]) => {
     if (id !== searchId) return;
@@ -202,6 +204,23 @@ $('form').onsubmit = async (e) => {
 
 if (/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone && !store.get('installSeen')) $('install').hidden = false;
 $('gotIt').onclick = () => { $('install').hidden = true; store.set('installSeen', true); };
+
+// Computers have room to show the map all the time
+const wide = matchMedia('(min-width: 900px)');
+const showMap = () => {
+  if ($('plan').hidden) return;
+  if (wide.matches && $('mapWrap').hidden) draw([]);
+  else map?.invalidateSize();
+};
+wide.addEventListener('change', showMap);
+window.addEventListener('hashchange', showMap);
+showMap();
+
+// Chrome and Edge (Android and computer) let the page offer installation
+let prompt;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); prompt = e; $('installBtn').hidden = false; });
+$('installBtn').onclick = async () => { prompt?.prompt(); await prompt?.userChoice; prompt = null; $('installBtn').hidden = true; };
+window.addEventListener('appinstalled', () => { $('installBtn').hidden = true; });
 
 showHome(); rightNow(); trainAlerts();
 setInterval(() => { if (!document.hidden) { rightNow(); trainAlerts(); } }, 300000);
