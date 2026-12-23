@@ -69,3 +69,7 @@ footer{margin-top:14px;text-align:center}
   #mapWrap:not(.full) #map{flex:1;height:auto;margin-top:0}
   main:has(#plan[hidden]) footer{margin:16px auto 0;max-width:640px}
 }
+.cub{animation:bob 3s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-5px)}}
+@media(prefers-reduced-motion:reduce){.cub{animation:none}}
+@media(min-width:900px){.cub{width:62px;height:62px}}
