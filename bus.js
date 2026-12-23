@@ -1,3 +1,4 @@
+(() => {
 const $ = (id) => document.getElementById(id);
 const LOAD = { SEA: 'Seats', SDA: 'Standing', LSD: 'Very full' };
 const TYPE = { SD: 'Single', DD: 'Double', BD: 'Bendy' };
@@ -91,6 +92,11 @@ const favLabel = () => { $('fav').textContent = favs.includes(current) ? '★ Sa
 
 function route() {
   const code = location.hash.slice(1);
+  const tab = /^\d{5}$/.test(code) ? 'bus' : ['bus', 'mrt'].includes(code) ? code : 'plan';
+  for (const t of ['plan', 'bus', 'mrt']) {
+    $(t).hidden = t !== tab;
+    $(`tab-${t}`).setAttribute('aria-current', t === tab ? 'page' : 'false');
+  }
   current = /^\d{5}$/.test(code) ? code : null;
   clearInterval(timer);
   lastGood = null;
@@ -109,7 +115,7 @@ function route() {
 
 $('q').oninput = search;
 $('near').onclick = near;
-$('back').onclick = () => { location.hash = ''; };
+$('back').onclick = () => { location.hash = 'bus'; };
 $('refresh').onclick = load;
 $('fav').onclick = () => {
   favs = favs.includes(current) ? favs.filter((c) => c !== current) : [...favs, current];
@@ -131,4 +137,4 @@ fetch('/api/stops').then((r) => (r.ok ? r.json() : Promise.reject())).then((list
   }
 }).catch(() => { if (!current) $('msg').textContent = 'Could not load the stop list. You can still enter a 5-digit code.'; });
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
+})();

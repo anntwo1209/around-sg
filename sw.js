@@ -1,5 +1,5 @@
-const CACHE = 'nextbus-v1';
-const SHELL = ['/', '/styles.css', '/app.js', '/manifest.webmanifest', '/icon-192.png'];
+const CACHE = 'aroundsg-v2';
+const SHELL = ['/', '/styles.css', '/bus.js', '/plan.js', '/manifest.webmanifest', '/icon-192.png'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(
@@ -8,7 +8,7 @@ self.addEventListener('activate', (e) => e.waitUntil(
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   // Arrival times are never cached, so old times can't pass as current
-  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname === '/api/arrivals') return;
+  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/') && url.pathname !== '/api/stops') return;
   e.respondWith(fetch(e.request).then((res) => {
     if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(CACHE).then((c) => c.put(e.request, copy))); }
     return res;
