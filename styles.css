@@ -110,3 +110,34 @@ footer{margin-top:14px;text-align:center}
 #stationHits button{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;border:0;border-radius:0;background:none;text-align:left}
 .line{display:inline-block;color:#fff;border-radius:6px;padding:2px 7px;margin-left:4px;font-size:13px;background:#5f6b66}
 .line.EW{background:#00843d}.line.NS{background:#c8102e}.line.NE{background:#7d2a90}.line.CC{background:#b86e00}.line.DT{background:#0055b8}.line.TE{background:#8a5a22}
+.field{display:flex;gap:6px;align-items:center}
+.field::before{content:'';flex:0 0 14px;height:14px;border-radius:50%;border:3px solid var(--ink)}
+.field.to::before{background:var(--hot);border-color:var(--hot)}
+.field input::-webkit-search-cancel-button{display:none}
+.clear{flex:0 0 48px;padding:0}
+.field input:placeholder-shown+.clear{visibility:hidden}
+.hits:empty{margin:0}
+#routes li{padding:0;border:0}
+#routes .head{padding:12px 14px;border:2px solid var(--line);border-left:7px solid var(--line);border-radius:18px}
+#routes .head[aria-pressed=true]{border-color:var(--brand)}
+#routes .head2 strong{font-size:22px;white-space:nowrap}
+#routes .chip{margin:0 6px 4px 0}
+.row.tools>button{flex:0 0 52px;padding:6px}.row.tools>button:nth-child(n+3){flex:1}
+.stopLabel{font:900 12px Nunito,sans-serif;padding:2px 6px}
+.timeline{list-style:none;margin:0 0 12px;padding:16px;background:var(--card);border-radius:22px;box-shadow:var(--shadow)}
+.timeline li{display:grid;grid-template-columns:3.4em 18px 1fr;column-gap:10px;margin:0;box-shadow:none;border-radius:0;background:none}
+.timeline li>div{padding-bottom:18px;min-width:0}
+.timeline time{font-weight:900}
+.timeline i{position:relative}
+.timeline i::before{content:'';position:absolute;top:5px;left:2px;width:14px;height:14px;border-radius:50%;border:3px solid var(--ink);background:var(--card);z-index:1}
+.timeline li:not(.end) i::after{content:'';position:absolute;top:18px;bottom:-5px;left:6px;border-left:6px dotted var(--muted)}
+.timeline li.ride i::after{border-left:6px solid var(--line-colour)}
+.timeline .chip{margin:0;border-radius:8px}
+.timeline summary{cursor:pointer;font-weight:900;min-height:32px}
+.tag{display:inline-block;border:2px solid var(--line);border-radius:8px;padding:3px 9px;margin:0 6px 6px 0;font-size:15px}
+.card h2{margin-top:0}
+.wx{display:flex;gap:12px;margin:8px 0}.wx>span{font-size:30px}
+.weather .badge{display:table;margin-bottom:6px}
+#stationCard{border:2px solid var(--line);border-radius:16px;padding:4px 12px 12px;margin-bottom:10px}
+#mrt #stationCard .row>button{flex:1}
+.hasTrip #pm,.hasTrip #pmTime{display:none}

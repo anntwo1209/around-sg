@@ -146,7 +146,13 @@ function gestures() {
 $('zoomIn').onclick = () => svg && zoom(0.65);
 $('zoomOut').onclick = () => svg && zoom(1.55);
 $('whole').onclick = () => svg && whole();
-function pick([name]) {
+let picked;
+function pick(station) {
+  const [name, codes] = station;
+  picked = station;
+  $('stationCard').hidden = false;
+  $('pickedName').textContent = `${name} ${station[2]}`;
+  $('pickedTags').replaceChildren(...codes.map((c) => Object.assign(document.createElement('b'), { textContent: c, className: `line ${c}` })));
   $('station').value = name;
   $('stationHits').hidden = true;
   const hit = svg && find(plain(name));
@@ -173,7 +179,23 @@ function suggest() {
     return li;
   }));
 }
-$('station').oninput = suggest;
+$('station').oninput = () => { $('stationCard').hidden = true; suggest(); };
+
+// Find the station's position, then hand it to the Plan tab
+async function trip(field) {
+  const [name, , type] = picked;
+  $('mrtMsg').textContent = 'Opening Plan…';
+  try {
+    const r = await fetch(`/api/search?q=${encodeURIComponent(`${name} ${type} station`)}`);
+    const hit = r.ok && (await r.json())[0];
+    if (!hit) throw new Error();
+    $('mrtMsg').textContent = '';
+    window.dispatchEvent(new CustomEvent('trip', { detail: { field, place: { name: `${name} ${type}`, lat: hit.lat, lng: hit.lng } } }));
+    location.hash = 'plan';
+  } catch { $('mrtMsg').textContent = 'Could not open this station in Plan. Check your signal and try again.'; }
+}
+$('stationFrom').onclick = () => trip('from');
+$('stationTo').onclick = () => trip('to');
 $('station').onkeydown = (e) => { if (e.key === 'Enter') $('stationHits').querySelector('button')?.click(); };
 const show = () => { if (!$('mrt').hidden) load(); };
 window.addEventListener('hashchange', show);

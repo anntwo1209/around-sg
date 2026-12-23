@@ -19,23 +19,22 @@
 <section id="plan">
   <form id="form" autocomplete="off">
     <label for="from">From</label>
-    <input id="from" type="search" placeholder="Place, address or postal code">
+    <div class="field from"><input id="from" type="search" placeholder="Place, address or postal code"><button type="button" class="clear" data-for="from" aria-label="Clear From">✕</button></div>
     <ul id="fromHits" class="hits"></ul>
     <label for="to">To</label>
-    <input id="to" type="search" placeholder="Place, address or postal code">
+    <div class="field to"><input id="to" type="search" placeholder="Place, address or postal code"><button type="button" class="clear" data-for="to" aria-label="Clear To">✕</button></div>
     <ul id="toHits" class="hits"></ul>
     <div class="row"><button type="button" id="swap">⇅ Swap</button><button type="button" id="goHome">🏠 Go home</button></div>
-    <button class="primary wide">Let's go →</button>
+    <button class="primary wide">Find route →</button>
   </form>
   <div class="quick"><div class="quickHead"><strong id="chipTitle">Tap a place to fill From</strong><button type="button" id="editPlaces" class="link">Edit</button></div>
   <div id="chips"></div></div>
   <p id="planMsg" role="status"></p>
   <div id="alerts" role="alert"></div>
   <p id="checked" class="muted"></p>
+  <div id="again" class="head2" hidden><strong id="routeChecked"></strong><button type="button" id="recheck">Check again</button></div>
   <p id="hint" class="card">Enter where you are and where you're going in Singapore. Routes are for leaving now.</p>
   <div id="conditions"></div>
-  <div id="mapWrap" hidden><div id="map"></div><div class="row"><button id="full">Full screen</button><a class="btn" id="gmaps" target="_blank" rel="noopener">Open in Google Maps</a></div></div>
-  <ul id="routes"></ul>
   <div class="card now"><h2>⛅ Singapore right now</h2>
     <p id="pm" class="badge">Checking air quality…</p>
     <p id="pmTime" class="muted"></p>
@@ -43,6 +42,14 @@
     <p id="windText" class="muted"></p>
     <p id="now" class="muted"></p>
   </div>
+  <div id="crowd"></div>
+  <h2 id="routesTitle" hidden>Fewest changes first</h2>
+  <ul id="routes"></ul>
+  <div id="mapWrap" hidden><div id="map"></div>
+    <div class="row tools"><button type="button" id="mapIn" aria-label="Zoom in">+</button><button type="button" id="mapOut" aria-label="Zoom out">−</button><button type="button" id="wholeRoute">Whole route</button><button type="button" id="walk">Walking mode</button></div>
+    <div class="row"><button type="button" id="full">⤢ Expand map</button><a class="btn" id="gmaps" target="_blank" rel="noopener">Open in Google Maps</a></div>
+    <p id="mapNote" class="muted" role="status">Tap the map to open it full screen.</p></div>
+  <div id="timeline"></div>
   <div class="actions"><button id="homeBtn">🏠 Set home address</button><button id="alertBtn">Turn on alerts</button><button id="addBtn">Add to Home Screen</button></div>
   <p id="alertHelp" class="muted" role="status"></p>
   <div id="homeBox" class="card" hidden><label for="homeq">Home address</label><input id="homeq" type="search" autocomplete="off" placeholder="Address or postal code"><ul id="homeqHits" class="hits"></ul><p id="homeText" class="muted"></p></div>
@@ -75,6 +82,8 @@
   <input id="station" type="search" placeholder="Station name" autocomplete="off" aria-controls="stationHits">
   <ul id="stationHits" hidden></ul>
   <p id="mrtMsg" role="status"></p>
+  <div id="stationCard" hidden><div class="head2"><h2 id="pickedName"></h2><span id="pickedTags"></span></div>
+    <div class="row"><button type="button" id="stationFrom" class="primary">Start a trip here</button><button type="button" id="stationTo" class="primary">Go to this station</button></div></div>
   <div id="mrtBox"></div>
   <div class="row"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="whole">Whole map</button></div>
   <p class="muted">Map by <a href="https://commons.wikimedia.org/wiki/File:Singapore_MRT_and_LRT_System_Map.svg" target="_blank" rel="noopener">Aforl on Wikimedia Commons</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>. Shows stations open now: future lines and the legend are hidden, and one station name is corrected. Our changed copy is shared under the same licence. Not an official LTA map.</p>

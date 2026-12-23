@@ -10,9 +10,23 @@ const store = {
 
 // NEA's 1-hour PM2.5 bands
 const band = (v) => v <= 55 ? ['Normal', 'good'] : v <= 150 ? ['Elevated', 'mid'] : v <= 250 ? ['High', 'bad'] : ['Very high', 'bad'];
+// Where NEA's five regional readings are centred
+const AREAS = { north: [1.418, 103.82], south: [1.296, 103.82], east: [1.357, 103.94], west: [1.357, 103.70], central: [1.357, 103.82] };
+let latest;
+window.nearbyAir = async (p) => {
+  await latest;
+  if (!reading) return null;
+  const [area] = Object.entries(AREAS).filter(([a]) => a in reading.values)
+    .sort(([, a], [, b]) => Math.hypot(a[0] - p.lat, a[1] - p.lng) - Math.hypot(b[0] - p.lat, b[1] - p.lng))[0] || [];
+  if (!area) return null;
+  const value = reading.values[area], [word, cls] = band(value);
+  return { area, value, word, cls, time: reading.time };
+};
+let reading;
 async function air() {
   try {
     const item = (await get(`${DATA}pm25`)).data.items[0];
+    reading = { values: item.readings.pm25_one_hourly, time: hhmm(item.timestamp) };
     const list = Object.entries(item.readings.pm25_one_hourly).sort((a, b) => b[1] - a[1]);
     const [area, max] = list[0], min = list.at(-1)[1], [word, cls] = band(max);
     $('pm').className = `badge ${cls}`;
@@ -126,7 +140,16 @@ $('alertBtn').onclick = async () => {
   if (on) notices();
 };
 
-const refresh = () => { air(); breeze(); notices(); };
+// Mark the two ends of the trip on the island map
+let pins = [], trip = [];
+function pin() {
+  if (!map) return;
+  pins.forEach((m) => m.remove());
+  pins = trip.map((p, i) => L.circleMarker([p.lat, p.lng], { radius: 6, color: '#c92f4b', weight: 3, fillColor: i ? '#c92f4b' : '#fff', fillOpacity: 1 }).addTo(map));
+}
+window.addEventListener('route-points', (e) => { trip = e.detail; island(); pin(); });
+
+const refresh = () => { latest = air(); breeze(); notices(); };
 window.addEventListener('hashchange', () => { island(); animate(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(); } });
 window.addEventListener('resize', () => { island(); animate(); });
