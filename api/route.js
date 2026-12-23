@@ -1,3 +1,4 @@
+import { guard } from './_guard.js';
 import { onemap } from './_onemap.js';
 
 const point = (v) => {
@@ -6,6 +7,7 @@ const point = (v) => {
 };
 
 export default async function handler(req, res) {
+  if (!guard(req, res, 'route', 40)) return;
   const start = point(req.query.start), end = point(req.query.end);
   if (!start || !end) return res.status(400).json({ error: 'Choose two places in Singapore' });
   // OneMap wants Singapore time as MM-DD-YYYY and HH:MM:SS. It gives three routes at most,

@@ -8,6 +8,9 @@ const store = {
 const places = { from: null, to: null };
 let map, layer, searchId = 0;
 
+// Trip points are rounded to about 11 m before they leave the device
+const point = (p) => `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`;
+
 async function getJson(url) {
   const r = await fetch(url);
   const d = await r.json().catch(() => ({}));
@@ -199,19 +202,27 @@ $('walk').onclick = () => {
 };
 window.addEventListener('hashchange', () => { if (walkWatch !== null && $('plan').hidden) stopWalking(); });
 
-async function liveBus(leg, target) {
-  const code = leg.from.stopCode;
-  if (!/^\d{5}$/.test(code || '')) return (target.textContent = '');
-  try {
-    const d = await getJson(`/api/arrivals?stop=${code}`);
-    const svc = d.services.find((s) => s.no === leg.route);
-    const times = (svc?.buses || []).map((b) => { const m = Math.floor((new Date(b.time) - Date.now()) / 60000); return m <= 0 ? 'now' : `${b.live ? '' : '~'}${m} min`; });
-    target.textContent = times.length ? `Next buses: ${times.join(', ')}` : 'No live time for this bus right now.';
-  } catch { target.textContent = 'Live bus time unavailable.'; }
+// Live arrivals for every boarding stop on the routes shown: stop code -> what LTA last said
+let arrivals = {}, routes = [], checkedAt = 0, updating = null;
+const STALE = 90e3, TOO_OLD = 180e3;
+const age = (d) => Date.now() - Date.parse(d.fetchedAt);
+const usable = () => Object.fromEntries(Object.entries(arrivals).filter(([, d]) => age(d) < TOO_OLD));
+const retime = (it) => { it.timed = Trip.retime(it, usable(), Date.now(), it.visits); };
+const wait = (time) => { const m = Math.floor((time - Date.now()) / 60000); return m <= 0 ? 'now' : `${m} min`; };
+
+function liveText(leg, t) {
+  if (!t.known) return 'Live bus time unavailable. Using the timetable.';
+  const d = arrivals[leg.from.stopCode];
+  const old = age(d) > STALE ? ` Checked ${Math.round(age(d) / 60000)} min ago, so this may be out of date.` : '';
+  if (!t.bus) return `${t.missed ? 'The buses listed now leave before you get there.' : 'No time for this bus right now.'} Using an estimate.${old}`;
+  const times = t.catchable.map((b) => `${b.live ? '' : '~'}${wait(Date.parse(b.time))}`);
+  const missed = t.missed ? ` ${t.missed} sooner ${t.missed === 1 ? 'bus leaves' : 'buses leave'} before you get there.` : '';
+  return `Buses you can catch: ${times.join(', ')}.${missed}${old}`;
 }
 
 function timeline(it) {
   const list = el('ol', '', 'timeline');
+  const open = new Set([...$('timeline').querySelectorAll('details[open]')].map((d) => d.dataset.leg));
   const row = (time, cls, ...body) => {
     const li = el('li', '', cls), box = el('div');
     box.append(...body.filter(Boolean));
@@ -219,57 +230,57 @@ function timeline(it) {
     list.append(li); return li;
   };
   it.legs.forEach((l, i) => {
+    const t = it.timed.legs[i];
     if (l.mode === 'WALK') {
       const to = i === it.legs.length - 1 ? it.ends[1].name : short(l.to.name);
       let turns;
       if (l.steps?.length > 1) {
-        turns = el('details'); turns.append(el('summary', 'Turns'), ...l.steps.map((s) =>
+        turns = el('details'); turns.dataset.leg = i; turns.open = open.has(String(i));
+        turns.append(el('summary', 'Turns'), ...l.steps.map((s) =>
           el('div', `${String(s.relativeDirection || '').replaceAll('_', ' ').toLowerCase()} on ${s.streetName}, ${Math.round(s.distance)} m`, 'muted')));
       }
-      row(clock(l.startTime), 'walk', el('strong', `Walk ${mins(l.duration)} min`), el('div', `to ${to}`, 'muted'), turns);
+      row(clock(t.start), 'walk', el('strong', `Walk ${mins(l.duration)} min`), el('div', `to ${to}`, 'muted'), turns);
     } else {
       const n = (l.intermediateStops?.length || 0) + 1, head = el('div'), end = towards(l);
       head.append(chip(l), ' ', el('strong', short(l.from.name)));
-      const live = l.mode === 'BUS' ? el('div', 'Checking live times…', 'live') : null;
-      const li = row(clock(l.startTime), 'ride', head,
+      const li = row(clock(t.start), 'ride', head,
         el('div', `${end ? `Towards ${end}. ` : ''}${n} ${n === 1 ? 'stop' : 'stops'}, ${mins(l.duration)} min.`, 'muted'),
-        el('div', `Get off at ${short(l.to.name)}, ${clock(l.endTime)}`, 'muted'), live);
+        el('div', `Get off at ${short(l.to.name)}, ${clock(t.end)}`, 'muted'),
+        l.mode === 'BUS' ? el('div', liveText(l, t), 'live') : el('div', 'Train time from the timetable, not live.', 'muted'));
       li.style.setProperty('--line-colour', colour(l));
-      if (live) liveBus(l, live);
     }
   });
-  row(clock(it.endTime), 'end', el('strong', `Arrive: ${it.ends[1].name}`),
-    it.later?.length ? el('p', `Same route, leaving later: ${it.later.map(clock).join(', ')}`, 'muted') : null);
+  const later = (it.later || []).filter((x) => x > Date.now());
+  row(clock(it.timed.end), 'end', el('strong', `Arrive: ${it.ends[1].name}`),
+    later.length ? el('p', `Same route, planned to leave later: ${later.map(clock).join(', ')}`, 'muted') : null);
   $('timeline').replaceChildren(list);
 }
 
 const nearPeak = (ms) => { const sg = new Date(ms + 8 * 3600e3), h = sg.getUTCHours(), d = sg.getUTCDay(); return d > 0 && d < 6 && ((h >= 7 && h < 9) || (h >= 17 && h < 20)); };
 
-// Station crowding from LTA, and bus crowding from the next bus at the boarding stop
+// Station crowding from LTA, and the crowding of the bus you would catch
 async function crowding(it) {
-  const rides = it.legs.filter((l) => l.mode !== 'WALK');
+  const rides = it.legs.map((l, i) => [l, it.timed.legs[i]]).filter(([l]) => l.mode !== 'WALK');
   if (!rides.length) return $('crowd').replaceChildren();
-  const trains = rides.filter((l) => l.mode !== 'BUS');
-  const [levels, ...buses] = await Promise.all([
-    trains.length ? getJson(`/api/crowd?lines=${trains.map((l) => l.route).join(',')}`).then((d) => d.levels).catch(() => ({})) : {},
-    ...rides.filter((l) => l.mode === 'BUS').map((l) => getJson(`/api/arrivals?stop=${l.from.stopCode}`)
-      .then((d) => [l, d.services.find((s) => s.no === l.route)?.buses[0]]).catch(() => [l])),
-  ]);
+  const trains = rides.filter(([l]) => l.mode !== 'BUS').map(([l]) => l);
+  const levels = trains.length
+    ? await getJson(`/api/crowd?lines=${[...new Set(trains.map((l) => Trip.crowdLine(l.route)))].join(',')}`).then((d) => d.levels).catch(() => ({}))
+    : {};
   if (it !== current) return;
   const seen = [];
   for (const l of trains) {
     const level = { l: 0, m: 1, h: 2 }[levels[l.from.stopCode]];
     seen.push([`${l.route} at ${short(l.from.name)}`, level, level === undefined ? 'no reading' : ['not crowded', 'moderately crowded', 'very crowded'][level]]);
   }
-  for (const [l, bus] of buses) {
-    const level = { SEA: 0, SDA: 1, LSD: 2 }[bus?.load];
+  for (const [l, t] of rides.filter(([l]) => l.mode === 'BUS')) {
+    const level = { SEA: 0, SDA: 1, LSD: 2 }[t.bus?.load];
     seen.push([`Bus ${l.route} at ${short(l.from.name)}`, level, level === undefined ? 'no reading' : ['seats available', 'standing only', 'nearly full'][level]]);
   }
   const worst = Math.max(-1, ...seen.map((s) => s[1] ?? -1));
   const card = el('div', '', 'card');
   card.append(el('h2', ['Crowd level unknown', 'Not crowded', 'Getting crowded', 'Crowded'][worst + 1]),
     ...seen.map(([where, level, word]) => el('span', `${where}: ${word}${level === undefined ? '' : ', live'}`, 'tag')),
-    el('p', `From LTA. Train levels are for the station, not each train.${nearPeak(it.startTime) ? ' Peak hour: expect fuller trains and buses.' : ''}`, 'muted'));
+    el('p', `From LTA. Train levels are for the station, not each train.${nearPeak(it.timed.start) ? ' Peak hour: expect fuller trains and buses.' : ''}`, 'muted'));
   $('crowd').replaceChildren(card);
 }
 
@@ -278,7 +289,7 @@ const SKY = (c) => c === 0 ? ['☀️', 'Clear'] : c <= 2 ? ['⛅', 'Partly clou
 
 // Forecast for the hour you will be at each end
 async function forecast(p, at) {
-  const d = await getJson(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lng}&hourly=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code&forecast_hours=4&timeformat=unixtime`);
+  const d = await getJson(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat.toFixed(2)}&longitude=${p.lng.toFixed(2)}&hourly=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code&forecast_hours=4&timeformat=unixtime`);
   const h = d.hourly;
   let i = h.time.findLastIndex((t) => t * 1000 <= at);
   if (i < 0) i = 0;
@@ -286,7 +297,7 @@ async function forecast(p, at) {
 }
 
 async function weatherCard(it) {
-  const ends = [['Start', it.ends[0], it.startTime], ['Destination', it.ends[1], it.endTime]];
+  const ends = [['Start', it.ends[0], it.timed.start], ['Destination', it.ends[1], it.timed.end]];
   const got = await Promise.all(ends.map(([, p, at]) => forecast(p, at).catch(() => null)));
   const air = await Promise.all(ends.map(([, p]) => window.nearbyAir?.(p)));
   if (it !== current) return;
@@ -309,6 +320,15 @@ async function weatherCard(it) {
   $('conditions').replaceChildren(card);
 }
 
+// The changing parts of a route card
+function paint(it, i) {
+  const head = $('routes').children[i]?.firstChild;
+  if (!head) return;
+  const t = it.timed;
+  head.querySelector('.head2 strong').textContent = `${mins((t.end - t.start) / 1000)} min`;
+  head.querySelector('.muted').textContent = `${i === 0 ? 'Best match · ' : ''}${it.transfers === 0 ? 'No changes' : `${it.transfers} ${it.transfers === 1 ? 'change' : 'changes'}`} · ${clock(t.start)} to ${clock(t.end)} · ${mins(it.walkTime)} min walking${it.fare && it.fare !== 'info unavailable' ? ` · $${it.fare}` : ''} · ${t.live ? 'uses live bus times' : 'timetable estimate'}`;
+}
+
 function select(list, i) {
   current = list[i];
   [...$('routes').children].forEach((li, j) => li.firstChild.setAttribute('aria-pressed', String(i === j)));
@@ -316,22 +336,54 @@ function select(list, i) {
 }
 
 function showRoutes(list) {
+  routes = list;
   $('routesTitle').hidden = !list.length;
   $('routes').replaceChildren(...list.map((it, i) => {
     const li = el('li'), head = el('button', '', 'head'), top = el('div', '', 'head2'), chips = el('div');
     head.type = 'button';
     const rides = it.legs.filter((l) => l.mode !== 'WALK');
     chips.append(...(rides.length ? rides : it.legs).map(chip));
-    top.append(chips, el('strong', `${mins(it.duration)} min`));
-    head.append(top, el('div', `${i === 0 ? 'Best match · ' : ''}${it.transfers === 0 ? 'No changes' : `${it.transfers} ${it.transfers === 1 ? 'change' : 'changes'}`} · ${clock(it.startTime)} to ${clock(it.endTime)} · ${mins(it.walkTime)} min walking${it.fare && it.fare !== 'info unavailable' ? ` · $${it.fare}` : ''}`, 'muted'));
+    top.append(chips, el('strong'));
+    head.append(top, el('div', '', 'muted'));
     head.onclick = () => select(list, i);
     li.append(head); return li;
   }));
+  list.forEach((it, i) => { it.visits = {}; retime(it); paint(it, i); });
   if (list.length) select(list, 0);
 }
 
+// Loop services call twice at some stops: ask which call goes your way
+async function loopVisits(list) {
+  await Promise.all(list.flatMap((it) => it.legs.map(async (l, i) => {
+    if (l.mode !== 'BUS' || it.visits[i]) return;
+    const calls = new Set(Trip.busesFor(arrivals[l.from.stopCode]?.services, l.route).map((b) => b.visit));
+    if (calls.size < 2 && !calls.has(2)) return;
+    const d = await getJson(`/api/stopinfo?stop=${l.from.stopCode}&service=${l.route}&to=${l.to.stopCode}`).catch(() => null);
+    if (d?.visit) it.visits[i] = d.visit;
+  })));
+}
+
+async function updateLive() {
+  const list = routes;
+  if (!list.length || updating === list) return;
+  updating = list;
+  const codes = [...new Set(list.flatMap((it) => it.legs.filter((l) => l.mode === 'BUS' && /^\d{5}$/.test(l.from.stopCode || '')).map((l) => l.from.stopCode)))];
+  await Promise.all(codes.map((c) => getJson(`/api/arrivals?stop=${c}`).then((d) => { arrivals[c] = d; }).catch(() => {})));
+  await loopVisits(list);
+  if (updating === list) updating = null;
+  if (list !== routes) return;
+  list.forEach((it, i) => { retime(it); paint(it, i); });
+  if (current) { timeline(current); crowding(current); }
+  const oldPlan = Date.now() - checkedAt > 600e3 ? ' · over 10 minutes ago, check again' : '';
+  $('routeChecked').textContent = `Checked at ${clock(checkedAt)}${oldPlan}`;
+}
+const refreshLive = () => { if (!document.hidden && !$('plan').hidden && current) updateLive(); };
+setInterval(refreshLive, 30000);
+document.addEventListener('visibilitychange', refreshLive);
+window.addEventListener('hashchange', refreshLive);
+
 async function weather(p) {
-  const d = await getJson(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lng}&current=temperature_2m,precipitation,wind_speed_10m&hourly=precipitation_probability&forecast_hours=2&timezone=Asia%2FSingapore`);
+  const d = await getJson(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat.toFixed(2)}&longitude=${p.lng.toFixed(2)}&current=temperature_2m,precipitation,wind_speed_10m&hourly=precipitation_probability&forecast_hours=2&timezone=Asia%2FSingapore`);
   const c = d.current, chance = Math.max(...d.hourly.precipitation_probability);
   return `${Math.round(c.temperature_2m)}°C, ${c.precipitation > 0 ? 'raining' : 'no rain now'}, ${chance}% chance of rain soon, wind ${Math.round(c.wind_speed_10m)} km/h`;
 }
@@ -347,6 +399,7 @@ async function findRoutes() {
   if (!from || !to) return ($('planMsg').textContent = 'Pick both places from the suggestions.');
   const id = ++searchId;
   current = null;
+  routes = [];
   stopWalking();
   document.body.classList.remove('hasTrip');
   $('planMsg').textContent = 'Finding routes…';
@@ -357,13 +410,15 @@ async function findRoutes() {
   $('gmaps').href = `https://www.google.com/maps/dir/?api=1&origin=${from.lat},${from.lng}&destination=${to.lat},${to.lng}&travelmode=transit`;
   window.dispatchEvent(new CustomEvent('route-points', { detail: [from, to] }));
   try {
-    const { itineraries } = await getJson(`/api/route?start=${from.lat},${from.lng}&end=${to.lat},${to.lng}`);
+    const { itineraries } = await getJson(`/api/route?start=${point(from)}&end=${point(to)}`);
     if (id !== searchId) return;
     $('planMsg').textContent = itineraries.length ? '' : 'No public transport route found for leaving now.';
-    $('routeChecked').textContent = `Checked at ${clock(Date.now())}`; $('again').hidden = false;
+    checkedAt = Date.now();
+    $('routeChecked').textContent = `Checked at ${clock(checkedAt)}`; $('again').hidden = false;
     for (const it of itineraries) it.ends = [from, to];
     document.body.classList.toggle('hasTrip', itineraries.length > 0);
     showRoutes(itineraries);
+    updateLive();
   } catch (err) { if (id === searchId) $('planMsg').textContent = err.message; }
 }
 $('form').onsubmit = (e) => { e.preventDefault(); findRoutes(); };

@@ -1,1 +1,1 @@
-{ "name": "next-bus-sg", "private": true, "type": "module" }
+{ "name": "around-sg", "private": true, "type": "module", "scripts": { "test": "node --test" } }

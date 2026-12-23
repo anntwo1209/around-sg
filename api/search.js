@@ -1,6 +1,8 @@
+import { guard } from './_guard.js';
 import { onemap } from './_onemap.js';
 
 export default async function handler(req, res) {
+  if (!guard(req, res, 'search', 120)) return;
   const q = String(req.query.q || '').trim();
   if (q.length < 3 || q.length > 100) return res.status(400).json({ error: 'Type at least 3 characters' });
   try {

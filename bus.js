@@ -1,7 +1,9 @@
 (() => {
 const $ = (id) => document.getElementById(id);
 const LOAD = { SEA: 'Seats', SDA: 'Standing', LSD: 'Nearly full' };
-let stops = [], byCode = {}, current = null, timer, lastGood = null;
+let stops = [], byCode = {}, current = null, timer, lastGood = null, info = null;
+const STALE = 90e3;
+const DAY = { wd: 'Weekdays', sat: 'Saturdays', sun: 'Sundays' };
 let favs = [];
 try { favs = JSON.parse(localStorage.getItem('favs')) || []; } catch {}
 
@@ -36,10 +38,10 @@ async function savedTimes(code, target) {
     if (!r.ok) throw new Error();
     const { services } = await r.json();
     target.textContent = services.slice(0, 6).map((s) => {
-      const b = s.buses[0];
+      const b = s.buses.find((x) => Date.parse(x.time) > Date.now() - 60000);
       if (!b) return `${s.no}: –`;
       const m = Math.floor((new Date(b.time) - Date.now()) / 60000);
-      return `${s.no}: ${m <= 0 ? 'Arr' : `${m} min`}${b.live ? '' : '*'}`;
+      return `${s.no}: ${m <= 0 ? 'Arr' : `${b.live ? '' : '~'}${m} min`}`;
     }).join('  ·  ') || 'No buses listed now.';
   } catch { target.textContent = 'Live times unavailable.'; }
 }
@@ -69,24 +71,45 @@ function near() {
   { enableHighAccuracy: true, timeout: 10000 });
 }
 
-function cell(b) {
+function cell(b, loop) {
   const d = el('div', '', `bus ${b.load || ''}`);
   const min = Math.floor((new Date(b.time) - Date.now()) / 60000);
   d.append(el('strong', min <= 0 ? 'Now' : `${b.live ? '' : '~'}${min} min`), el('small', LOAD[b.load] || ''));
+  if (loop) d.append(el('small', b.visit === 2 ? '2nd call of loop' : '1st call of loop'));
   return d;
 }
 
 function render() {
+  // Services with a timetable stay listed even when no bus is on the way
+  const listed = lastGood?.services || [];
+  const quiet = Object.keys(info || {}).filter((no) => !listed.some((s) => s.no === no)).map((no) => ({ no, buses: [] }));
   if (!lastGood) return;
-  $('services').replaceChildren(...lastGood.services.map((s) => {
+  const day = Trip.dayType(Date.now());
+  $('services').replaceChildren(...[...listed, ...quiet].sort((a, b) => a.no.localeCompare(b.no, 'en', { numeric: true })).map((s) => {
     const li = el('li', '', 'svc'), head = el('div'), times = el('div', '', 'times');
     head.append(el('span', s.no, 'no'));
     if (byCode[s.to]) head.append(el('span', `to ${byCode[s.to][1]}`, 'muted'));
-    times.append(...s.buses.map(cell));
-    if (!s.buses.length) times.append(el('span', 'No time available', 'muted'));
+    const coming = s.buses.filter((b) => Date.parse(b.time) > Date.now() - 60000);
+    const loop = new Set(coming.map((b) => b.visit)).size > 1;
+    times.append(...coming.map((b) => cell(b, loop)));
+    if (!coming.length) times.append(el('span', 'No time available', 'muted'));
     li.append(head, times);
+    const [first, last] = info?.[s.no]?.[day] || [];
+    if (first || last) li.append(el('div', `${DAY[day]}: first ${first || '–'} · last ${last || '–'}`, 'muted'));
     return li;
   }));
+}
+
+// Says when the times were fetched, and fades them once they are old
+function freshness(failed) {
+  if (!lastGood) return;
+  const age = Date.now() - Date.parse(lastGood.fetchedAt);
+  const at = new Date(lastGood.fetchedAt).toLocaleTimeString('en-SG', { timeZone: 'Asia/Singapore' });
+  const old = failed || age > STALE;
+  $('services').classList.toggle('old', old);
+  $('status').textContent = old
+    ? `Could not update. The faded times are from ${at}, ${Math.max(1, Math.round(age / 60000))} min ago.`
+    : lastGood.services.length ? `Updated ${at}` : `No buses listed for this stop (checked ${at}).`;
 }
 
 async function load() {
@@ -97,15 +120,25 @@ async function load() {
     const data = await r.json();
     if (code !== current) return;
     lastGood = data;
-    $('services').classList.remove('old');
-    const at = new Date(data.fetchedAt).toLocaleTimeString('en-SG', { timeZone: 'Asia/Singapore' });
-    $('status').textContent = data.services.length ? `Updated ${at}` : `No buses listed for this stop (checked ${at}).`;
+    freshness(false);
     render();
   } catch {
     if (code !== current) return;
-    $('services').classList.add('old');
-    $('status').textContent = lastGood ? 'Could not update. The faded times are old.' : 'Bus times are unavailable. Check your connection and try again.';
+    if (lastGood) { freshness(true); render(); }
+    else $('status').textContent = 'Bus times are unavailable. Check your connection and try again.';
   }
+}
+
+async function loadInfo() {
+  const code = current;
+  try {
+    const r = await fetch(`/api/stopinfo?stop=${code}`);
+    if (!r.ok) return;
+    const data = await r.json();
+    if (code !== current) return;
+    info = data.services;
+    render();
+  } catch {}
 }
 
 const favLabel = () => { $('fav').textContent = favs.includes(current) ? '★ Saved' : '☆ Save'; };
@@ -120,6 +153,8 @@ function route() {
   current = /^\d{5}$/.test(code) ? code : null;
   clearInterval(timer);
   lastGood = null;
+  info = null;
+  $('services').classList.remove('old');
   $('services').replaceChildren();
   $('listBox').hidden = !!current;
   $('tripMsg').textContent = '';
@@ -131,6 +166,7 @@ function route() {
   $('status').textContent = 'Loading…';
   favLabel();
   load();
+  loadInfo();
   timer = setInterval(() => { if (!document.hidden) load(); }, 20000);
 }
 

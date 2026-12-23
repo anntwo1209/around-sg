@@ -1,6 +1,8 @@
+import { guard } from './_guard.js';
 import { lta } from './_lta.js';
 
 export default async function handler(req, res) {
+  if (!guard(req, res, 'stops', 30)) return;
   try {
     const stops = [];
     // LTA sends 500 stops per page. Ask one page at a time, with one retry.

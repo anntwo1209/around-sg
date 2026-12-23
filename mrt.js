@@ -94,7 +94,7 @@ async function load() {
   loading = true;
   $('mrtMsg').textContent = 'Loading the map…';
   try {
-    const r = await fetch('/api/mrtmap');
+    const r = await fetch('/mrt-map.svg');
     if (!r.ok) throw new Error();
     const doc = new DOMParser().parseFromString(await r.text(), 'image/svg+xml');
     const root = doc.documentElement;

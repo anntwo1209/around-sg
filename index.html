@@ -8,7 +8,7 @@
 <title>Around SG</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icon-180.png">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="/vendor/leaflet.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="/styles.css">
 </head>
@@ -64,7 +64,7 @@
     <h2 id="listTitle">Saved stops</h2>
     <p id="msg" role="status"></p>
     <ul id="list"></ul>
-    <p class="muted">Live bus times from LTA DataMall. Saved stops stay on this device, and nearby stops are worked out on it.</p>
+    <p class="muted">Live bus times from LTA DataMall; ~ means a timetable time. Saved stops stay on this device, and nearby stops are worked out on it.</p>
     </div>
   </section>
   <section id="stop" hidden>
@@ -72,7 +72,7 @@
     <div class="head2"><div><h2 id="stopName"></h2><p id="stopInfo" class="muted"></p></div><button id="fav"></button></div>
     <div class="head2"><p id="status" class="muted" role="status"></p><button id="refresh">Refresh</button></div>
     <ul id="services"></ul>
-    <p class="muted">~ means a timetable time, not a tracked bus. Seats, Standing and Nearly full show how crowded each bus is.</p>
+    <p class="muted">~ means a timetable time, not a tracked bus. Seats, Standing and Nearly full show how crowded each bus is. First and last bus times are LTA's timetable; on public holidays the Sunday times apply.</p>
     <div class="row"><button id="tripFrom" class="primary">Start a trip here</button><button id="tripTo" class="primary">Go to this stop</button></div>
     <p id="tripMsg" class="muted" role="status"></p>
   </section>
@@ -88,9 +88,10 @@
   <div class="row"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="whole">Whole map</button></div>
   <p class="muted">Map by <a href="https://commons.wikimedia.org/wiki/File:Singapore_MRT_and_LRT_System_Map.svg" target="_blank" rel="noopener">Aforl on Wikimedia Commons</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>. Shows stations open now: future lines and the legend are hidden, and one station name is corrected. Our changed copy is shared under the same licence. Not an official LTA map.</p>
 </section>
-<footer class="muted">Routes, search and map: OneMap, Singapore Land Authority. Bus and train data: LTA DataMall. Weather: Open-Meteo. PM2.5 and wind: NEA via data.gov.sg.</footer>
+<footer class="muted">Routes, search and map: OneMap, Singapore Land Authority. Bus and train data: LTA DataMall. Weather: Open-Meteo. PM2.5 and wind: NEA via data.gov.sg.<br>Places you search and your trip points go to OneMap to find routes, and rounded points go to Open-Meteo for weather.</footer>
 </main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="/vendor/leaflet.js"></script>
+<script src="/trip.js"></script>
 <script src="/bus.js"></script>
 <script src="/plan.js"></script>
 <script src="/now.js"></script>
