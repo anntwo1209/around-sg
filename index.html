@@ -16,37 +16,47 @@
 <header><div class="brand"><h1>Around SG</h1><p>Roary asks: where to today?</p></div><img class="cub" src="/mascot.svg" alt="Roary the lion cub" width="76" height="76"><button id="installBtn" hidden>Install app</button>
 <nav><a id="tab-plan" href="#plan"><span aria-hidden="true">🧭</span>Plan</a><a id="tab-bus" href="#bus"><span aria-hidden="true">🚌</span>Bus</a><a id="tab-mrt" href="#mrt"><span aria-hidden="true">🚇</span>MRT map</a></nav></header>
 <main>
-<div id="alerts" role="alert" hidden></div>
 <section id="plan">
   <form id="form" autocomplete="off">
     <label for="from">From</label>
     <input id="from" type="search" placeholder="Place, address or postal code">
-    <button type="button" id="locate" class="link">📍 Use my location</button>
     <ul id="fromHits" class="hits"></ul>
     <label for="to">To</label>
-    <input id="to" type="search" placeholder="Where to?">
+    <input id="to" type="search" placeholder="Place, address or postal code">
     <ul id="toHits" class="hits"></ul>
     <div class="row"><button type="button" id="swap">⇅ Swap</button><button type="button" id="goHome">🏠 Go home</button></div>
     <button class="primary wide">Let's go →</button>
   </form>
+  <div class="quick"><div class="quickHead"><strong id="chipTitle">Tap a place to fill From</strong><button type="button" id="editPlaces" class="link">Edit</button></div>
+  <div id="chips"></div></div>
   <p id="planMsg" role="status"></p>
+  <div id="alerts" role="alert"></div>
+  <p id="checked" class="muted"></p>
+  <p id="hint" class="card">Enter where you are and where you're going in Singapore. Routes are for leaving now.</p>
   <div id="conditions"></div>
   <div id="mapWrap" hidden><div id="map"></div><div class="row"><button id="full">Full screen</button><a class="btn" id="gmaps" target="_blank" rel="noopener">Open in Google Maps</a></div></div>
   <ul id="routes"></ul>
   <div class="card now"><h2>⛅ Singapore right now</h2>
-  <p id="now" class="muted">Loading…</p>
-  <button id="setHome">Set destination as home</button>
-  <p id="homeText" class="muted"></p></div>
-  <div id="install" class="card" hidden><p><strong>Add to your Home Screen.</strong> In Safari, tap Share, then Add to Home Screen.</p><button id="gotIt">Got it</button></div>
+    <p id="pm" class="badge">Checking air quality…</p>
+    <p id="pmTime" class="muted"></p>
+    <div id="islandBox"><div id="island"></div><canvas id="wind" aria-hidden="true"></canvas><span id="sun" aria-hidden="true" hidden>☀️</span><button type="button" id="pause">Pause wind</button></div>
+    <p id="windText" class="muted"></p>
+    <p id="now" class="muted"></p>
+  </div>
+  <div class="actions"><button id="homeBtn">🏠 Set home address</button><button id="alertBtn">Turn on alerts</button><button id="addBtn">Add to Home Screen</button></div>
+  <p id="alertHelp" class="muted" role="status"></p>
+  <div id="homeBox" class="card" hidden><label for="homeq">Home address</label><input id="homeq" type="search" autocomplete="off" placeholder="Address or postal code"><ul id="homeqHits" class="hits"></ul><p id="homeText" class="muted"></p></div>
+  <div id="install" class="card" hidden><p id="installText"></p><button id="gotIt">Got it</button></div>
 </section>
 <div id="bus" hidden>
   <section id="home">
     <label for="q">Find a bus stop</label>
     <input id="q" type="search" placeholder="Stop code, name or road" autocomplete="off">
     <button id="near" class="primary">📍 Stops near me</button>
-    <h2 id="listTitle">Favourites</h2>
+    <h2 id="listTitle">Saved stops</h2>
     <p id="msg" role="status"></p>
     <ul id="list"></ul>
+    <p class="muted">Live bus times from LTA DataMall. Saved stops stay on this device, and nearby stops are worked out on it.</p>
   </section>
   <section id="stop" hidden>
     <button id="back">&larr; Back</button>
@@ -62,15 +72,20 @@
   </section>
 </div>
 <section id="mrt" hidden>
-  <img src="/mascot.svg" alt="" width="120" height="120">
-  <h2>MRT and LRT map</h2>
-  <p>The official system map is on the Land Transport Authority website.</p>
-  <a class="btn primary wide" target="_blank" rel="noopener" href="https://www.lta.gov.sg/content/ltagov/en/getting_around/public_transport/rail_network.html">Open LTA's train map</a>
+  <label for="station">Find a station</label>
+  <input id="station" type="search" list="stations" placeholder="Station name" autocomplete="off">
+  <datalist id="stations"></datalist>
+  <p id="mrtMsg" role="status"></p>
+  <div id="mrtBox"></div>
+  <div class="row"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="whole">Whole map</button></div>
+  <p class="muted">Map by <a href="https://commons.wikimedia.org/wiki/File:Singapore_MRT_and_LRT_System_Map.svg" target="_blank" rel="noopener">Aforl on Wikimedia Commons</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>. Not an official LTA map.</p>
 </section>
-<footer class="muted">Routes, search and map: OneMap, Singapore Land Authority. Bus and train data: LTA DataMall. Weather: Open-Meteo. PM2.5: NEA via data.gov.sg.</footer>
+<footer class="muted">Routes, search and map: OneMap, Singapore Land Authority. Bus and train data: LTA DataMall. Weather: Open-Meteo. PM2.5 and wind: NEA via data.gov.sg.</footer>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="/bus.js"></script>
 <script src="/plan.js"></script>
+<script src="/now.js"></script>
+<script src="/mrt.js"></script>
 </body>
 </html>

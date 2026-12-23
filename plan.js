@@ -21,7 +21,7 @@ function choose(field, place) {
   $(`${field}Hits`).replaceChildren();
 }
 
-for (const field of ['from', 'to']) {
+for (const field of ['from', 'to', 'homeq']) {
   let wait;
   $(field).oninput = () => {
     places[field] = null;
@@ -36,7 +36,10 @@ for (const field of ['from', 'to']) {
         $(`${field}Hits`).replaceChildren(...hits.map((p) => {
           const b = el('button'); b.type = 'button';
           b.append(el('strong', p.name), el('div', p.address, 'muted'));
-          b.onclick = () => choose(field, p);
+          b.onclick = () => {
+            if (field !== 'homeq') return choose(field, p);
+            store.set('home', p); choose('homeq', p); showHome(); renderChips(); rightNow();
+          };
           const li = el('li'); li.append(b); return li;
         }));
       } catch (e) { $('planMsg').textContent = e.message; }
@@ -44,27 +47,63 @@ for (const field of ['from', 'to']) {
   };
 }
 
-$('locate').onclick = () => {
+function locate(field) {
   if (!navigator.geolocation) return ($('planMsg').textContent = 'Location is not available on this device.');
   $('planMsg').textContent = 'Finding your location…';
   navigator.geolocation.getCurrentPosition(({ coords }) => {
-    choose('from', { name: 'My location', lat: coords.latitude, lng: coords.longitude });
-    $('planMsg').textContent = '';
+    choose(field, { name: 'My location', lat: coords.latitude, lng: coords.longitude });
+    $('planMsg').textContent = ''; chipTitle();
   }, () => { $('planMsg').textContent = 'Could not get your location.'; }, { enableHighAccuracy: true, timeout: 10000 });
-};
+}
+
+// One-tap places that fill the empty box
+const DEFAULTS = ['Bugis MRT', 'Tampines MRT', 'Bishan MRT', 'Paya Lebar MRT', 'Woodlands MRT'].map((name) => ({ name }));
+let editing = false;
+const target = () => ($('from').value ? 'to' : 'from');
+const chipTitle = () => { $('chipTitle').textContent = editing ? 'Tap a place to remove it' : `Tap a place to fill ${target() === 'from' ? 'From' : 'To'}`; };
+const saved = () => store.get('quick') || DEFAULTS;
+
+async function usePlace(p) {
+  const field = target();
+  if (p.lat) { choose(field, p); return chipTitle(); }
+  $(field).value = p.name; chipTitle();
+  try {
+    const [hit] = await getJson(`/api/search?q=${encodeURIComponent(`${p.name} station`)}`);
+    if (!hit) throw new Error('No place found.');
+    if ($(field).value === p.name) choose(field, { ...hit, name: p.name });
+  } catch (e) { $('planMsg').textContent = e.message; }
+}
+
+function renderChips() {
+  const button = (text, run) => { const b = el('button', text); b.type = 'button'; b.onclick = run; return b; };
+  const home = store.get('home');
+  const list = [];
+  if (!editing) list.push(button('📍 My location', () => locate(target())));
+  if (!editing && home) list.push(button('🏠 Home', () => usePlace(home)));
+  list.push(...saved().map((p, i) => button(editing ? `${p.name} ✕` : p.name, () => {
+    if (!editing) return usePlace(p);
+    store.set('quick', saved().filter((_, j) => j !== i)); renderChips();
+  })));
+  if (editing) list.push(button('+ Add the To place', () => {
+    if (!places.to) return ($('planMsg').textContent = 'Choose a place in the To box first.');
+    store.set('quick', [...saved().filter((p) => p.name !== places.to.name), places.to]); renderChips();
+  }));
+  $('chips').replaceChildren(...list);
+  chipTitle();
+}
+$('editPlaces').onclick = () => { editing = !editing; $('editPlaces').textContent = editing ? 'Done' : 'Edit'; renderChips(); };
+for (const f of ['from', 'to']) $(f).addEventListener('input', chipTitle);
+
 $('swap').onclick = () => {
   const [a, b, at, bt] = [places.from, places.to, $('from').value, $('to').value];
-  choose('from', b); choose('to', a); $('from').value = bt; $('to').value = at;
+  choose('from', b); choose('to', a); $('from').value = bt; $('to').value = at; chipTitle();
 };
 
 const showHome = () => { const h = store.get('home'); $('homeText').textContent = h ? `Home: ${h.name}` : 'No home saved yet.'; };
-$('setHome').onclick = () => {
-  if (!places.to) return ($('homeText').textContent = 'Choose a place in the To box first.');
-  store.set('home', places.to); showHome(); rightNow();
-};
+$('homeBtn').onclick = () => { $('homeBox').hidden = !$('homeBox').hidden; if (!$('homeBox').hidden) $('homeq').focus(); };
 $('goHome').onclick = () => {
   const h = store.get('home');
-  if (!h) return ($('planMsg').textContent = 'No home saved. Choose it in To, then tap "Set destination as home".');
+  if (!h) return ($('planMsg').textContent = 'No home saved. Tap "Set home address" below.');
   choose('to', h);
 };
 
@@ -166,23 +205,9 @@ async function weather(p) {
 }
 
 async function rightNow() {
-  const home = store.get('home') || { lat: 1.3521, lng: 103.8198 };
-  const [w, pm] = await Promise.allSettled([weather(home), getJson('https://api-open.data.gov.sg/v2/real-time/api/pm25')]);
-  const lines = [w.status === 'fulfilled' ? `${store.get('home') ? 'At home' : 'Central Singapore'}: ${w.value}` : 'Weather unavailable.'];
-  const readings = pm.value?.data?.items?.[0]?.readings?.pm25_one_hourly;
-  if (readings) lines.push(`1-hour PM2.5: ${Object.entries(readings).map(([k, v]) => `${k} ${v}`).join(', ')} µg/m³`);
-  $('now').textContent = lines.join('. ');
-}
-
-async function trainAlerts() {
-  try {
-    const d = await getJson('/api/alerts');
-    $('alerts').hidden = !d.disrupted;
-    $('alerts').textContent = d.disrupted ? `Train disruption: ${d.messages.join(' ') || 'check LTA for details.'}` : '';
-  } catch {
-    $('alerts').hidden = false;
-    $('alerts').textContent = 'Train status could not be checked.';
-  }
+  const home = store.get('home');
+  try { $('now').textContent = home ? `At home: ${await weather(home)}.` : ''; }
+  catch { $('now').textContent = 'Home weather unavailable.'; }
 }
 
 $('form').onsubmit = async (e) => {
@@ -191,6 +216,7 @@ $('form').onsubmit = async (e) => {
   if (!from || !to) return ($('planMsg').textContent = 'Pick both places from the suggestions.');
   const id = ++searchId;
   $('planMsg').textContent = 'Finding routes…';
+  $('hint').hidden = true;
   $('routes').replaceChildren(); $('conditions').replaceChildren(); $('mapWrap').hidden = !wide.matches;
   if (wide.matches) draw([]);
   $('gmaps').href = `https://www.google.com/maps/dir/?api=1&origin=${from.lat},${from.lng}&destination=${to.lat},${to.lng}&travelmode=transit`;
@@ -211,9 +237,6 @@ $('form').onsubmit = async (e) => {
   } catch (err) { if (id === searchId) $('planMsg').textContent = err.message; }
 };
 
-if (/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone && !store.get('installSeen')) $('install').hidden = false;
-$('gotIt').onclick = () => { $('install').hidden = true; store.set('installSeen', true); };
-
 // Computers have room to show the map all the time
 const wide = matchMedia('(min-width: 900px)');
 const showMap = () => {
@@ -228,10 +251,21 @@ showMap();
 // Chrome and Edge (Android and computer) let the page offer installation
 let prompt;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); prompt = e; $('installBtn').hidden = false; });
-$('installBtn').onclick = async () => { prompt?.prompt(); await prompt?.userChoice; prompt = null; $('installBtn').hidden = true; };
+const install = async () => { prompt?.prompt(); await prompt?.userChoice; prompt = null; $('installBtn').hidden = true; };
+$('installBtn').onclick = install;
+$('addBtn').onclick = () => {
+  if (prompt) return install();
+  $('installText').textContent = matchMedia('(display-mode: standalone)').matches || navigator.standalone
+    ? 'You are already using the installed app.'
+    : /iPhone|iPad/.test(navigator.userAgent)
+      ? 'In Safari, tap Share, then Add to Home Screen.'
+      : "Open your browser's menu, then choose Install app or Add to Home screen.";
+  $('install').hidden = false;
+};
+$('gotIt').onclick = () => { $('install').hidden = true; };
 window.addEventListener('appinstalled', () => { $('installBtn').hidden = true; });
 
-showHome(); rightNow(); trainAlerts();
-setInterval(() => { if (!document.hidden) { rightNow(); trainAlerts(); } }, 300000);
+showHome(); renderChips(); rightNow();
+setInterval(() => { if (!document.hidden) rightNow(); }, 300000);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
 })();

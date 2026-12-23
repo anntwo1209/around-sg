@@ -19,13 +19,35 @@ function showList(title, items, empty) {
     const b = el('button');
     b.append(el('strong', s[1]), el('div', `${s[0]} · ${s[2]}`, 'muted'));
     b.onclick = () => { location.hash = s[0]; };
+    if (title === 'Saved stops') {
+      const live = el('div', 'Checking live times…', 'live');
+      b.append(live); savedTimes(s[0], live);
+    }
     const li = el('li'); li.append(b); return li;
   }));
   $('msg').textContent = items.length ? '' : empty;
 }
 
-const showFavs = () => showList('Favourites', favs.map((c) => byCode[c] || [c, `Stop ${c}`, '']),
-  'No favourites yet. Search for a stop and save it.');
+const showFavs = () => showList('Saved stops', favs.map((c) => byCode[c] || [c, `Stop ${c}`, '']),
+  'No saved stops yet. Find a stop, then tap Save to keep it here with its live times.');
+
+async function savedTimes(code, target) {
+  try {
+    const r = await fetch(`/api/arrivals?stop=${code}`, { cache: 'no-store' });
+    if (!r.ok) throw new Error();
+    const { services } = await r.json();
+    target.textContent = services.slice(0, 6).map((s) => {
+      const b = s.buses[0];
+      if (!b) return `${s.no}: –`;
+      const m = Math.floor((new Date(b.time) - Date.now()) / 60000);
+      return `${s.no}: ${m <= 0 ? 'Arr' : `${m} min`}${b.live ? '' : '*'}`;
+    }).join('  ·  ') || 'No buses listed now.';
+  } catch { target.textContent = 'Live times unavailable.'; }
+}
+// Keep saved stops current while they are on screen
+setInterval(() => {
+  if (!document.hidden && !current && !$('bus').hidden && !$('q').value && $('listTitle').textContent === 'Saved stops') showFavs();
+}, 30000);
 
 function search() {
   const q = $('q').value.trim().toLowerCase();
