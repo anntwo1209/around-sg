@@ -14,6 +14,40 @@ function zoom(factor, cx = view.x + view.w / 2, cy = view.y + view.h / 2) {
 const toMap = (x, y) => new DOMPoint(x, y).matrixTransform(svg.getScreenCTM().inverse());
 const plain = (s) => s.toLowerCase().replace(/[^a-z]/g, '');
 
+// Long names are drawn as separate lines of text, so join lines stacked on top of each other
+function index() {
+  const lines = [...svg.querySelectorAll('text')]
+    .map((t) => ({ t, r: t.getBoundingClientRect(), text: t.textContent.trim() }))
+    .filter((l) => l.r.width > 0 && l.text);
+  const below = (a, b) => b.r.top > a.r.top && b.r.top - a.r.top < a.r.height * 1.4 &&
+    Math.min(a.r.right, b.r.right) > Math.max(a.r.left, b.r.left);
+  const list = [];
+  lines.forEach((first, i) => {
+    let group = [first];
+    while (group.length < 3) {
+      const next = lines.slice(i + 1, i + 4).find((l) => below(group.at(-1), l));
+      if (!next) break;
+      group = [...group, next];
+    }
+    for (let n = 1; n <= group.length; n++) {
+      const part = group.slice(0, n), label = part.map((l) => l.text).join(' ');
+      if (plain(label).length > 2 && !names.has(plain(label))) names.set(plain(label), part.map((l) => l.t));
+    }
+    if (!lines.slice(Math.max(0, i - 3), i).some((l) => below(l, first))) list.push(group.map((l) => l.text).join(' '));
+  });
+  $('stations').replaceChildren(...[...new Set(list)].filter((n) => n.length < 30).sort().map((value) => Object.assign(document.createElement('option'), { value })));
+}
+const find = (q) => names.get(q) || [...names].find(([n]) => n.startsWith(q))?.[1];
+
+function focus(texts, level, mark) {
+  svg.querySelectorAll('.found').forEach((t) => t.classList.remove('found'));
+  if (mark) texts.forEach((t) => t.classList.add('found'));
+  whole();
+  const r = texts[0].getBoundingClientRect(), c = toMap(r.x + r.width / 2, r.y + r.height / 2);
+  view = { x: c.x - full.w / level / 2, y: c.y - full.h / level / 2, w: full.w / level, h: full.h / level };
+  apply();
+}
+
 async function load() {
   if (svg || loading) return;
   loading = true;
@@ -35,12 +69,10 @@ async function load() {
     svg.setAttribute('aria-label', 'Singapore MRT and LRT system map');
     $('mrtBox').replaceChildren(svg);
     whole();
-    for (const t of svg.querySelectorAll('text')) if (plain(t.textContent).length > 2) names.set(plain(t.textContent), t);
-    $('stations').replaceChildren(...[...names.values()].map((t) => {
-      const o = document.createElement('option');
-      o.value = [...t.children].length ? [...t.children].map((c) => c.textContent.trim()).join(' ') : t.textContent.trim();
-      return o;
-    }));
+    index();
+    // Start on the city centre so names are readable on a phone
+    const middle = find('dhobyghaut');
+    if (middle && $('mrtBox').clientWidth < 600) focus(middle, 3, false);
     $('mrtMsg').textContent = '';
     gestures();
   } catch {
@@ -75,15 +107,10 @@ $('whole').onclick = () => svg && whole();
 $('station').oninput = () => {
   const q = plain($('station').value);
   if (!svg || q.length < 3) return ($('mrtMsg').textContent = '');
-  const hit = names.get(q) || [...names].find(([n]) => n.startsWith(q))?.[1];
+  const hit = find(q);
   if (!hit) return ($('mrtMsg').textContent = 'No station found on the map.');
   $('mrtMsg').textContent = '';
-  svg.querySelector('.found')?.classList.remove('found');
-  hit.classList.add('found');
-  whole();
-  const r = hit.getBoundingClientRect(), c = toMap(r.x + r.width / 2, r.y + r.height / 2);
-  view = { x: c.x - full.w / 10, y: c.y - full.h / 10, w: full.w / 5, h: full.h / 5 };
-  apply();
+  focus(hit, 5, true);
 };
 const show = () => { if (!$('mrt').hidden) load(); };
 window.addEventListener('hashchange', show);
