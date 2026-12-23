@@ -3,48 +3,49 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b5d4b">
+<meta name="theme-color" content="#4f2fd1">
 <meta name="apple-mobile-web-app-title" content="Around SG">
 <title>Around SG</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-<header><h1>Around SG</h1><button id="installBtn" hidden>Install app</button>
-<nav><a id="tab-plan" href="#plan">Plan</a><a id="tab-bus" href="#bus">Bus</a><a id="tab-mrt" href="#mrt">MRT map</a></nav></header>
+<header><div class="brand"><h1>Around SG</h1><p>Where to today?</p></div><button id="installBtn" hidden>Install app</button>
+<nav><a id="tab-plan" href="#plan"><span aria-hidden="true">🧭</span>Plan</a><a id="tab-bus" href="#bus"><span aria-hidden="true">🚌</span>Bus</a><a id="tab-mrt" href="#mrt"><span aria-hidden="true">🚇</span>MRT map</a></nav></header>
 <main>
 <div id="alerts" role="alert" hidden></div>
 <section id="plan">
   <form id="form" autocomplete="off">
     <label for="from">From</label>
     <input id="from" type="search" placeholder="Place, address or postal code">
-    <button type="button" id="locate">Use my location</button>
+    <button type="button" id="locate" class="link">📍 Use my location</button>
     <ul id="fromHits" class="hits"></ul>
     <label for="to">To</label>
     <input id="to" type="search" placeholder="Where to?">
     <ul id="toHits" class="hits"></ul>
-    <div class="row"><button type="button" id="swap">Swap</button><button type="button" id="goHome">Go home</button></div>
-    <button class="primary wide">Find route</button>
+    <div class="row"><button type="button" id="swap">⇅ Swap</button><button type="button" id="goHome">🏠 Go home</button></div>
+    <button class="primary wide">Let's go →</button>
   </form>
   <p id="planMsg" role="status"></p>
   <div id="conditions"></div>
   <div id="mapWrap" hidden><div id="map"></div><div class="row"><button id="full">Full screen</button><a class="btn" id="gmaps" target="_blank" rel="noopener">Open in Google Maps</a></div></div>
   <ul id="routes"></ul>
-  <h2>Singapore right now</h2>
+  <div class="card now"><h2>⛅ Singapore right now</h2>
   <p id="now" class="muted">Loading…</p>
   <button id="setHome">Set destination as home</button>
-  <p id="homeText" class="muted"></p>
+  <p id="homeText" class="muted"></p></div>
   <div id="install" class="card" hidden><p><strong>Add to your Home Screen.</strong> In Safari, tap Share, then Add to Home Screen.</p><button id="gotIt">Got it</button></div>
 </section>
 <div id="bus" hidden>
   <section id="home">
     <label for="q">Find a bus stop</label>
     <input id="q" type="search" placeholder="Stop code, name or road" autocomplete="off">
-    <button id="near" class="primary">Stops near me</button>
-    <p id="msg" role="status"></p>
+    <button id="near" class="primary">📍 Stops near me</button>
     <h2 id="listTitle">Favourites</h2>
+    <p id="msg" role="status"></p>
     <ul id="list"></ul>
   </section>
   <section id="stop" hidden>

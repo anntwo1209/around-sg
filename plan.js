@@ -89,7 +89,7 @@ function draw(legs) {
   layer?.remove();
   if (!legs.length) { map.invalidateSize(); map.setView([1.3521, 103.8198], 12); return; }
   layer = L.featureGroup(legs.map((l) => L.polyline(decode(l.legGeometry?.points), {
-    color: l.mode === 'WALK' ? '#555' : '#0b5d4b', weight: 6, dashArray: l.mode === 'WALK' ? '4 10' : null,
+    color: colour(l), weight: 6, dashArray: l.mode === 'WALK' ? '4 10' : null,
   }))).addTo(map);
   map.invalidateSize();
   if (layer.getBounds().isValid()) map.fitBounds(layer.getBounds(), { padding: [20, 20] });
@@ -103,6 +103,15 @@ $('full').onclick = () => {
 const mins = (s) => Math.max(1, Math.round(s / 60));
 const clock = (ms) => new Date(ms).toLocaleTimeString('en-SG', { timeZone: 'Asia/Singapore', hour: 'numeric', minute: '2-digit' });
 const label = (l) => l.mode === 'WALK' ? `Walk ${mins(l.duration)} min` : l.mode === 'BUS' ? `Bus ${l.route}` : `Train ${l.route}`;
+
+// Train chips and map lines use the MRT line colours
+const LINES = { EW: '#00843d', CG: '#00843d', NS: '#c8102e', NE: '#7d2a90', CC: '#b86e00', CE: '#b86e00', DT: '#0055b8', TE: '#8a5a22' };
+const colour = (l) => l.mode === 'WALK' ? '#7a7590' : l.mode === 'BUS' ? '#4f2fd1' : LINES[l.route] || '#5f6b66';
+function chip(l) {
+  const c = el('span', `${l.mode === 'WALK' ? '🚶' : l.mode === 'BUS' ? '🚌' : '🚇'} ${label(l)}`, l.mode === 'WALK' ? 'chip walk' : 'chip');
+  if (l.mode !== 'WALK') c.style.background = colour(l);
+  return c;
+}
 
 async function liveBus(leg, target) {
   const code = leg.from.stopCode;
@@ -139,7 +148,7 @@ function showRoutes(list) {
     const li = el('li'), head = el('button', '', 'head');
     head.append(el('strong', `${mins(it.duration)} min · arrive ${clock(it.endTime)}`),
       el('div', `${it.transfers} ${it.transfers === 1 ? 'change' : 'changes'} · walk ${mins(it.walkTime)} min${it.fare && it.fare !== 'info unavailable' ? ` · $${it.fare}` : ''}`, 'muted'),
-      ...it.legs.map((l) => el('span', label(l), l.mode === 'WALK' ? 'chip walk' : 'chip')));
+      ...it.legs.map((l) => chip(l)));
     head.onclick = () => {
       const open = li.querySelector('.step');
       for (const other of $('routes').children) other.children[1]?.remove();
