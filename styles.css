@@ -97,3 +97,16 @@ footer{margin-top:14px;text-align:center}
 #mrt:not([hidden]){text-align:left}
 @media(min-width:900px){#mrt:not([hidden]){max-width:1000px}#mrtBox{height:calc(100vh - 360px)}}
 #mrt .row>button{flex:0 0 60px}#mrt .row>#whole{flex:1}
+.head2{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.head2 h2{margin:10px 0 0}.head2 p{margin:4px 0}
+#services .svc{display:block;text-align:left;padding:12px}
+.svc .no{margin-right:10px}
+.times{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
+.bus{border:2px solid var(--line);border-left:8px solid var(--line);border-radius:10px;padding:5px 8px}
+.bus strong{display:block;font-size:18px}
+.bus.SEA{border-left-color:#10a85a}.bus.SDA{border-left-color:#f4b400}.bus.LSD{border-left-color:#d62f3f}
+#stationHits{border:2px solid var(--line);border-radius:16px;overflow:hidden;background:var(--card);box-shadow:var(--shadow);margin:6px 0}
+#stationHits li{margin:0;border-radius:0;box-shadow:none;border-bottom:1px solid var(--line)}
+#stationHits button{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;border:0;border-radius:0;background:none;text-align:left}
+.line{display:inline-block;color:#fff;border-radius:6px;padding:2px 7px;margin-left:4px;font-size:13px;background:#5f6b66}
+.line.EW{background:#00843d}.line.NS{background:#c8102e}.line.NE{background:#7d2a90}.line.CC{background:#b86e00}.line.DT{background:#0055b8}.line.TE{background:#8a5a22}

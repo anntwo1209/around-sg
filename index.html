@@ -53,32 +53,31 @@
     <label for="q">Find a bus stop</label>
     <input id="q" type="search" placeholder="Stop code, name or road" autocomplete="off">
     <button id="near" class="primary">📍 Stops near me</button>
+    <div id="listBox">
     <h2 id="listTitle">Saved stops</h2>
     <p id="msg" role="status"></p>
     <ul id="list"></ul>
     <p class="muted">Live bus times from LTA DataMall. Saved stops stay on this device, and nearby stops are worked out on it.</p>
+    </div>
   </section>
   <section id="stop" hidden>
-    <button id="back">&larr; Back</button>
-    <h2 id="stopName"></h2>
-    <p id="stopInfo" class="muted"></p>
-    <div class="row">
-      <button id="fav"></button>
-      <button id="refresh" class="primary">Refresh</button>
-    </div>
-    <p id="status" role="status"></p>
+    <button id="back">← All stops</button>
+    <div class="head2"><div><h2 id="stopName"></h2><p id="stopInfo" class="muted"></p></div><button id="fav"></button></div>
+    <div class="head2"><p id="status" class="muted" role="status"></p><button id="refresh">Refresh</button></div>
     <ul id="services"></ul>
-    <p class="muted">* scheduled time, not tracked live.</p>
+    <p class="muted">~ means a timetable time, not a tracked bus. Seats, Standing and Nearly full show how crowded each bus is.</p>
+    <div class="row"><button id="tripFrom" class="primary">Start a trip here</button><button id="tripTo" class="primary">Go to this stop</button></div>
+    <p id="tripMsg" class="muted" role="status"></p>
   </section>
 </div>
 <section id="mrt" hidden>
   <label for="station">Find a station</label>
-  <input id="station" type="search" list="stations" placeholder="Station name" autocomplete="off">
-  <datalist id="stations"></datalist>
+  <input id="station" type="search" placeholder="Station name" autocomplete="off" aria-controls="stationHits">
+  <ul id="stationHits" hidden></ul>
   <p id="mrtMsg" role="status"></p>
   <div id="mrtBox"></div>
   <div class="row"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="whole">Whole map</button></div>
-  <p class="muted">Map by <a href="https://commons.wikimedia.org/wiki/File:Singapore_MRT_and_LRT_System_Map.svg" target="_blank" rel="noopener">Aforl on Wikimedia Commons</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>. Dashed lines include planned future ones. Not an official LTA map.</p>
+  <p class="muted">Map by <a href="https://commons.wikimedia.org/wiki/File:Singapore_MRT_and_LRT_System_Map.svg" target="_blank" rel="noopener">Aforl on Wikimedia Commons</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>. Shows stations open now: future lines and the legend are hidden, and one station name is corrected. Our changed copy is shared under the same licence. Not an official LTA map.</p>
 </section>
 <footer class="muted">Routes, search and map: OneMap, Singapore Land Authority. Bus and train data: LTA DataMall. Weather: Open-Meteo. PM2.5 and wind: NEA via data.gov.sg.</footer>
 </main>
@@ -86,6 +85,7 @@
 <script src="/bus.js"></script>
 <script src="/plan.js"></script>
 <script src="/now.js"></script>
+<script src="/stations.js"></script>
 <script src="/mrt.js"></script>
 </body>
 </html>

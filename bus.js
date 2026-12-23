@@ -1,7 +1,6 @@
 (() => {
 const $ = (id) => document.getElementById(id);
-const LOAD = { SEA: 'Seats', SDA: 'Standing', LSD: 'Very full' };
-const TYPE = { SD: 'Single', DD: 'Double', BD: 'Bendy' };
+const LOAD = { SEA: 'Seats', SDA: 'Standing', LSD: 'Nearly full' };
 let stops = [], byCode = {}, current = null, timer, lastGood = null;
 let favs = [];
 try { favs = JSON.parse(localStorage.getItem('favs')) || []; } catch {}
@@ -71,22 +70,21 @@ function near() {
 }
 
 function cell(b) {
-  const d = el('div');
-  if (!b) { d.append(el('span', '–', 'time')); return d; }
+  const d = el('div', '', `bus ${b.load || ''}`);
   const min = Math.floor((new Date(b.time) - Date.now()) / 60000);
-  d.append(el('span', (min <= 0 ? 'Arr' : `${min} min`) + (b.live ? '' : '*'), 'time'),
-    el('small', LOAD[b.load] || ''),
-    el('small', [TYPE[b.type], b.wab ? '♿' : ''].filter(Boolean).join(' ')));
+  d.append(el('strong', min <= 0 ? 'Now' : `${b.live ? '' : '~'}${min} min`), el('small', LOAD[b.load] || ''));
   return d;
 }
 
 function render() {
   if (!lastGood) return;
   $('services').replaceChildren(...lastGood.services.map((s) => {
-    const li = el('li', '', 'svc');
-    const name = el('div', s.no, 'no');
-    if (byCode[s.to]) name.append(el('small', `to ${byCode[s.to][1]}`));
-    li.append(name, ...[0, 1, 2].map((i) => cell(s.buses[i])));
+    const li = el('li', '', 'svc'), head = el('div'), times = el('div', '', 'times');
+    head.append(el('span', s.no, 'no'));
+    if (byCode[s.to]) head.append(el('span', `to ${byCode[s.to][1]}`, 'muted'));
+    times.append(...s.buses.map(cell));
+    if (!s.buses.length) times.append(el('span', 'No time available', 'muted'));
+    li.append(head, times);
     return li;
   }));
 }
@@ -123,7 +121,8 @@ function route() {
   clearInterval(timer);
   lastGood = null;
   $('services').replaceChildren();
-  $('home').hidden = !!current;
+  $('listBox').hidden = !!current;
+  $('tripMsg').textContent = '';
   $('stop').hidden = !current;
   if (!current) return search();
   const s = byCode[current];
@@ -135,8 +134,16 @@ function route() {
   timer = setInterval(() => { if (!document.hidden) load(); }, 20000);
 }
 
-$('q').oninput = search;
-$('near').onclick = near;
+$('q').oninput = () => { if (current) location.hash = 'bus'; else search(); };
+function trip(field) {
+  const s = byCode[current];
+  if (!s) return ($('tripMsg').textContent = 'Stop details are still loading. Try again in a moment.');
+  window.dispatchEvent(new CustomEvent('trip', { detail: { field, place: { name: s[1], lat: s[3], lng: s[4] } } }));
+  location.hash = 'plan';
+}
+$('tripFrom').onclick = () => trip('from');
+$('tripTo').onclick = () => trip('to');
+$('near').onclick = () => { if (current) location.hash = 'bus'; near(); };
 $('back').onclick = () => { location.hash = 'bus'; };
 $('refresh').onclick = load;
 $('fav').onclick = () => {

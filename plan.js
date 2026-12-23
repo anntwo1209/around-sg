@@ -91,6 +91,7 @@ function renderChips() {
   $('chips').replaceChildren(...list);
   chipTitle();
 }
+window.addEventListener('trip', (e) => { choose(e.detail.field, e.detail.place); chipTitle(); scrollTo(0, 0); });
 $('editPlaces').onclick = () => { editing = !editing; $('editPlaces').textContent = editing ? 'Done' : 'Edit'; renderChips(); };
 for (const f of ['from', 'to']) $(f).addEventListener('input', chipTitle);
 
