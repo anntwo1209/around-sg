@@ -10,7 +10,7 @@ Singapore public transport routes and live bus arrivals, installable on a phone.
 Run `npm test` (Node 20 or newer, nothing to install).
 
 ## Good to know
-- Bus times are live from LTA; `~` marks a timetable time. Train times in routes are estimates from the timetable.
+- Bus times are live from LTA; timetable times are labelled on the Bus tab and marked `~` in routes. Train times in routes are estimates from the timetable.
 - `mrt-map.svg` is a reviewed copy of Aforl's map on Wikimedia Commons (CC BY-SA 3.0). Replace it by hand when the network changes.
 - `vendor/` holds Leaflet 1.9.4 (BSD 2-Clause).
 - Server functions limit requests per visitor and refuse calls from other websites.

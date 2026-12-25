@@ -2,10 +2,14 @@
 const $ = (id) => document.getElementById(id);
 const LOAD = { SEA: 'Seats', SDA: 'Standing', LSD: 'Nearly full' };
 let stops = [], byCode = {}, current = null, timer, lastGood = null, info = null;
-const STALE = 90e3;
+const STALE = 90e3, NEAR_LIVE = 5;
+const previews = {};
+let shown = null;
 const DAY = { wd: 'Weekdays', sat: 'Saturdays', sun: 'Sundays' };
 let favs = [];
 try { favs = JSON.parse(localStorage.getItem('favs')) || []; } catch {}
+let pins = {};
+try { pins = JSON.parse(localStorage.getItem('pins')) || {}; } catch {}
 
 function el(tag, text, cls) {
   const e = document.createElement(tag);
@@ -15,14 +19,19 @@ function el(tag, text, cls) {
 }
 
 function showList(title, items, empty) {
+  shown = { title, items, empty };
   $('listTitle').textContent = title;
-  $('list').replaceChildren(...items.map((s) => {
+  $('list').replaceChildren(...items.map((s, i) => {
     const b = el('button');
-    b.append(el('strong', s[1]), el('div', `${s[0]} · ${s[2]}`, 'muted'));
+    b.append(el('strong', s[1]), el('span', `${s[0]} · ${s[2]}`, 'muted sub'));
     b.onclick = () => { location.hash = s[0]; };
-    if (title === 'Saved stops') {
-      const live = el('div', 'Checking live times…', 'live');
-      b.append(live); savedTimes(s[0], live);
+    // Saved stops all show times; nearby ones only the closest few, to keep requests down
+    if (title === 'Saved stops' || (title === 'Near you' && i < NEAR_LIVE)) {
+      const live = el('span', '', 'chips');
+      b.append(live);
+      if (previews[s[0]] && Date.now() - previews[s[0]].at < STALE) chips(live, previews[s[0]].services);
+      else live.textContent = 'Checking live times…';
+      preview(s[0], live);
     }
     const li = el('li'); li.append(b); return li;
   }));
@@ -32,22 +41,50 @@ function showList(title, items, empty) {
 const showFavs = () => showList('Saved stops', favs.map((c) => byCode[c] || [c, `Stop ${c}`, '']),
   'No saved stops yet. Find a stop, then tap Save to keep it here with its live times.');
 
-async function savedTimes(code, target) {
+// Minutes to a bus, and whether it is tracked or only from the timetable
+const wait = (b) => { const m = Math.floor((Date.parse(b.time) - Date.now()) / 60000); return m <= 0 ? 'Now' : `${m} min`; };
+const upcoming = (s) => s.buses.filter((b) => Date.parse(b.time) > Date.now() - 60000);
+
+function signal() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
+  for (const [k, v] of Object.entries({ class: 'signal', viewBox: '0 0 14 14', role: 'img', 'aria-label': 'live' })) svg.setAttribute(k, v);
+  path.setAttribute('d', 'M2 6a6 6 0 0 1 6 6M2 2a10 10 0 0 1 10 10');
+  svg.append(path);
+  return svg;
+}
+
+// One chip for every service at a stop, pinned ones first
+function chips(target, services) {
+  target.replaceChildren(...services.map((s) => {
+    const b = upcoming(s)[0];
+    const chip = el('span', '', `chip-bus${b && !b.live ? ' sched' : ''}`), time = el('span', '', 'when');
+    if (!b) time.textContent = '–';
+    else if (b.live) time.append(wait(b), signal());
+    else time.append(el('small', 'sched.'), ` ${wait(b)}`);
+    chip.append(el('span', s.no, 'num'), time);
+    return chip;
+  }));
+  if (!services.length) target.textContent = 'No buses listed now.';
+}
+
+const pinnedFirst = (code, list) => {
+  const mine = pins[code] || [];
+  return [...list].sort((a, b) => mine.includes(b.no) - mine.includes(a.no) || a.no.localeCompare(b.no, 'en', { numeric: true }));
+};
+
+async function preview(code, target) {
   try {
     const r = await fetch(`/api/arrivals?stop=${code}`, { cache: 'no-store' });
     if (!r.ok) throw new Error();
-    const { services } = await r.json();
-    target.textContent = services.slice(0, 6).map((s) => {
-      const b = s.buses.find((x) => Date.parse(x.time) > Date.now() - 60000);
-      if (!b) return `${s.no}: –`;
-      const m = Math.floor((new Date(b.time) - Date.now()) / 60000);
-      return `${s.no}: ${m <= 0 ? 'Arr' : `${b.live ? '' : '~'}${m} min`}`;
-    }).join('  ·  ') || 'No buses listed now.';
-  } catch { target.textContent = 'Live times unavailable.'; }
+    const services = pinnedFirst(code, (await r.json()).services);
+    previews[code] = { at: Date.now(), services };
+    chips(target, services);
+  } catch { delete previews[code]; target.textContent = 'Live times unavailable.'; }
 }
-// Keep saved stops current while they are on screen
+// Keep the times on a stop list current while it is on screen
 setInterval(() => {
-  if (!document.hidden && !current && !$('bus').hidden && !$('q').value && $('listTitle').textContent === 'Saved stops') showFavs();
+  if (!document.hidden && !current && !$('bus').hidden && ['Saved stops', 'Near you'].includes(shown?.title)) showList(shown.title, shown.items, shown.empty);
 }, 30000);
 
 function search() {
@@ -71,12 +108,25 @@ function near() {
   { enableHighAccuracy: true, timeout: 10000 });
 }
 
+const TYPE = { SD: 'single deck', DD: 'double deck', BD: 'bendy bus' };
+
 function cell(b, loop) {
-  const d = el('div', '', `bus ${b.load || ''}`);
-  const min = Math.floor((new Date(b.time) - Date.now()) / 60000);
-  d.append(el('strong', min <= 0 ? 'Now' : `${b.live ? '' : '~'}${min} min`), el('small', LOAD[b.load] || ''));
+  const d = el('div', '', `bus ${b.live ? b.load || '' : 'sched'}`);
+  const time = el('strong', wait(b));
+  if (b.live) time.append(signal());
+  d.append(time, el('small', b.live ? LOAD[b.load] || '' : 'Scheduled', 'load'));
   if (loop) d.append(el('small', b.visit === 2 ? '2nd call of loop' : '1st call of loop'));
   return d;
+}
+
+function togglePin(no) {
+  const mine = pins[current] || [];
+  pins[current] = mine.includes(no) ? mine.filter((n) => n !== no) : [...mine, no];
+  if (!pins[current].length) delete pins[current];
+  delete previews[current];
+  try { localStorage.setItem('pins', JSON.stringify(pins)); } catch {}
+  render();
+  document.querySelector(`[data-pin="${no}"]`)?.focus();
 }
 
 function render() {
@@ -85,15 +135,23 @@ function render() {
   const quiet = Object.keys(info || {}).filter((no) => !listed.some((s) => s.no === no)).map((no) => ({ no, buses: [] }));
   if (!lastGood) return;
   const day = Trip.dayType(Date.now());
-  $('services').replaceChildren(...[...listed, ...quiet].sort((a, b) => a.no.localeCompare(b.no, 'en', { numeric: true })).map((s) => {
-    const li = el('li', '', 'svc'), head = el('div'), times = el('div', '', 'times');
-    head.append(el('span', s.no, 'no'));
-    if (byCode[s.to]) head.append(el('span', `to ${byCode[s.to][1]}`, 'muted'));
-    const coming = s.buses.filter((b) => Date.parse(b.time) > Date.now() - 60000);
+  $('services').replaceChildren(...pinnedFirst(current, [...listed, ...quiet]).map((s) => {
+    const li = el('li', '', 'svc'), head = el('div', '', 'svcHead'), times = el('div', '', 'times');
+    head.append(el('span', s.no, 'no'), el('span', byCode[s.to] ? `to ${byCode[s.to][1]}` : '', 'muted dest'));
+    const on = (pins[current] || []).includes(s.no);
+    const pin = el('button', on ? 'Pinned' : 'Pin', 'pin');
+    pin.setAttribute('aria-pressed', on);
+    pin.setAttribute('aria-label', `Pin bus ${s.no}`);
+    pin.dataset.pin = s.no;
+    pin.onclick = () => togglePin(s.no);
+    head.append(pin);
+    const coming = upcoming(s);
     const loop = new Set(coming.map((b) => b.visit)).size > 1;
     times.append(...coming.map((b) => cell(b, loop)));
     if (!coming.length) times.append(el('span', 'No time available', 'muted'));
     li.append(head, times);
+    const about = coming.length ? [TYPE[coming[0].type], coming[0].wab && 'wheelchair accessible'].filter(Boolean).join(' · ') : '';
+    if (about) li.append(el('div', `Next: ${about}`, 'muted'));
     const [first, last] = info?.[s.no]?.[day] || [];
     if (first || last) li.append(el('div', `${DAY[day]}: first ${first || '–'} · last ${last || '–'}`, 'muted'));
     return li;

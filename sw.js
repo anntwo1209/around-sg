@@ -1,4 +1,4 @@
-const CACHE = 'aroundsg-v10';
+const CACHE = 'aroundsg-v11';
 const SHELL = ['/', '/styles.css', '/vendor/leaflet.css', '/vendor/leaflet.js', '/trip.js', '/bus.js', '/plan.js', '/now.js', '/mrt.js', '/stations.js', '/manifest.webmanifest', '/icon-192.png', '/mascot.svg'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
