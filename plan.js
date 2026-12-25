@@ -222,7 +222,7 @@ function nextBus(it) {
   if (checking(l, t)) return 'Checking live times…';
   if (!t.bus) return `Bus ${l.route}: no live time now`;
   const stale = age(arrivals[l.from.stopCode]) > STALE ? ' (may be out of date)' : '';
-  return `Next bus you can catch: ${l.route}, ${t.bus.live ? '' : '~'}${wait(Date.parse(t.bus.time))}${stale}`;
+  return `Next Bus ${l.route} you can catch: ${t.bus.live ? '' : '~'}${wait(Date.parse(t.bus.time))}${stale}`;
 }
 
 function liveText(leg, t) {
