@@ -207,10 +207,26 @@ let arrivals = {}, routes = [], checkedAt = 0, updating = null;
 const STALE = 90e3, TOO_OLD = 180e3;
 const age = (d) => Date.now() - Date.parse(d.fetchedAt);
 const usable = () => Object.fromEntries(Object.entries(arrivals).filter(([, d]) => age(d) < TOO_OLD));
+// Boarding stops LTA has answered for (or failed to) since the search: until then we are still checking
+const answered = new Set();
+const hasCode = (l) => /^\d{5}$/.test(l.from.stopCode || '');
+const checking = (l, t) => !t.known && hasCode(l) && !answered.has(l.from.stopCode);
 const retime = (it) => { it.timed = Trip.retime(it, usable(), Date.now(), it.visits); };
 const wait = (time) => { const m = Math.floor((time - Date.now()) / 60000); return m <= 0 ? 'now' : `${m} min`; };
 
+// The first bus of a route, for its card
+function nextBus(it) {
+  const i = it.legs.findIndex((l) => l.mode === 'BUS');
+  if (i < 0) return '';
+  const l = it.legs[i], t = it.timed.legs[i];
+  if (checking(l, t)) return 'Checking live times…';
+  if (!t.bus) return `Bus ${l.route}: no live time now`;
+  const stale = age(arrivals[l.from.stopCode]) > STALE ? ' (may be out of date)' : '';
+  return `Next bus you can catch: ${l.route}, ${t.bus.live ? '' : '~'}${wait(Date.parse(t.bus.time))}${stale}`;
+}
+
 function liveText(leg, t) {
+  if (checking(leg, t)) return 'Checking live times…';
   if (!t.known) return 'Live bus time unavailable. Using the timetable.';
   const d = arrivals[leg.from.stopCode];
   const old = age(d) > STALE ? ` Checked ${Math.round(age(d) / 60000)} min ago, so this may be out of date.` : '';
@@ -325,6 +341,7 @@ function paint(it, i) {
   const head = $('routes').children[i]?.firstChild;
   if (!head) return;
   const t = it.timed;
+  head.querySelector('.live').textContent = nextBus(it);
   head.querySelector('.head2 strong').textContent = `${mins((t.end - t.start) / 1000)} min`;
   head.querySelector('.muted').textContent = `${i === 0 ? 'Best match · ' : ''}${it.transfers === 0 ? 'No changes' : `${it.transfers} ${it.transfers === 1 ? 'change' : 'changes'}`} · ${clock(t.start)} to ${clock(t.end)} · ${mins(it.walkTime)} min walking${it.fare && it.fare !== 'info unavailable' ? ` · $${it.fare}` : ''} · ${t.live ? 'uses live bus times' : 'timetable estimate'}`;
 }
@@ -344,7 +361,7 @@ function showRoutes(list) {
     const rides = it.legs.filter((l) => l.mode !== 'WALK');
     chips.append(...(rides.length ? rides : it.legs).map(chip));
     top.append(chips, el('strong'));
-    head.append(top, el('div', '', 'muted'));
+    head.append(top, el('div', '', 'muted'), el('div', '', 'live'));
     head.onclick = () => select(list, i);
     li.append(head); return li;
   }));
@@ -367,8 +384,8 @@ async function updateLive() {
   const list = routes;
   if (!list.length || updating === list) return;
   updating = list;
-  const codes = [...new Set(list.flatMap((it) => it.legs.filter((l) => l.mode === 'BUS' && /^\d{5}$/.test(l.from.stopCode || '')).map((l) => l.from.stopCode)))];
-  await Promise.all(codes.map((c) => getJson(`/api/arrivals?stop=${c}`).then((d) => { arrivals[c] = d; }).catch(() => {})));
+  const codes = [...new Set(list.flatMap((it) => it.legs.filter((l) => l.mode === 'BUS' && hasCode(l)).map((l) => l.from.stopCode)))];
+  await Promise.all(codes.map((c) => getJson(`/api/arrivals?stop=${c}`).then((d) => { arrivals[c] = d; }).catch(() => {}).finally(() => answered.add(c))));
   await loopVisits(list);
   if (updating === list) updating = null;
   if (list !== routes) return;
@@ -400,6 +417,7 @@ async function findRoutes() {
   const id = ++searchId;
   current = null;
   routes = [];
+  answered.clear();
   stopWalking();
   document.body.classList.remove('hasTrip');
   $('planMsg').textContent = 'Finding routes…';
